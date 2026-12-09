@@ -1,6 +1,6 @@
 # Essayage virtuel de lentilles de couleur — copie de référence
 
-Version autonome de l'outil d'essayage en direct. Version 6 du 9 décembre 2026 : les teintes viennent des visuels des fabricants.
+Version autonome de l'outil d'essayage en direct. Version 7 du 9 décembre 2026 : les teintes viennent des visuels des fabricants.
 Elle est indépendante de tout site : un seul fichier HTML, sans serveur ni dépendance en ligne.
 
 - **Fichier prêt à l'emploi** : `dist/essayage-lentilles.html` (8,7 Mo, tout est embarqué).
@@ -18,7 +18,7 @@ Elle est indépendante de tout site : un seul fichier HTML, sans serveur ni dép
 Chaque teinte est une texture de 256×256 pixels dans `src/textures/`.
 
 - **Air Optix Colors et FreshLook ColorBlends** : lentilles découpées dans le nuancier officiel d'Alcon (site myalcon.com, pages internationales). Alcon utilise les mêmes visuels pour les deux gammes. Le reflet du visuel est retiré, puis chaque texture est recalée sur la photo Alcon de la teinte portée.
-- **SofLens Natural Colors** : Bausch + Lomb ne publie que des photos de la lentille portée. Les couleurs en sont mesurées teinte par teinte ; la trame est recalculée.
+- **SofLens Natural Colors** : Bausch + Lomb ne publie que des photos de la lentille portée. Les couleurs et le relief des stries sont tirés de la photo de chaque teinte ; la zone optique et les bords sont recalculés. Pour Dark Hazel, seule une vignette existe : sa trame est recalculée.
 
 Les scripts qui ont produit ces textures sont dans `tools/`, à titre de référence : ils attendent les visuels téléchargés dans un dossier `dl/`.
 

@@ -181,7 +181,7 @@
   <section class="palette" id="palette" aria-label="Nuanciers des trois gammes"></section>
 
   <div class="note">
-    <p>Origine des teintes. Air Optix Colors et FreshLook ColorBlends : lentilles découpées dans le nuancier officiel d’Alcon, qui utilise les mêmes visuels pour les deux gammes. SofLens Natural Colors : Bausch + Lomb ne publie que des photos de la lentille portée ; les couleurs en sont mesurées teinte par teinte, la trame est recalculée. Visuels © Alcon et © Bausch + Lomb.</p>
+    <p>Origine des teintes. Air Optix Colors et FreshLook ColorBlends : lentilles découpées dans le nuancier officiel d’Alcon, qui utilise les mêmes visuels pour les deux gammes. SofLens Natural Colors : Bausch + Lomb ne publie que des photos de la lentille portée ; les couleurs et le relief des stries sont tirés de la photo de chaque teinte. Visuels © Alcon et © Bausch + Lomb.</p>
     <p>Le rendu sur un iris réel dépend de sa couleur de départ, de l’éclairage et de la caméra : cette page donne une idée, pas une garantie. Ce n’est pas un outil officiel des fabricants.</p>
     <p>Disponibilité : SofLens Natural Colors est annoncée comme arrêtée par plusieurs revendeurs, et FreshLook ColorBlends comme en fin de commercialisation. Vérifiez auprès de votre fournisseur.</p>
     <p>Suivi du visage : MediaPipe Face Landmarker, exécuté entièrement dans le navigateur. Aucune image n’est envoyée nulle part.</p>
@@ -203,7 +203,7 @@ window.MPVision = module.exports && module.exports.FaceLandmarker ? module.expor
 
   // ── Nuanciers. Chaque teinte est une texture tirée des visuels des fabricants (détail dans la note en bas de page) :
   //    Alcon : lentilles à plat du nuancier officiel, le même pour Air Optix Colors et FreshLook ColorBlends ;
-  //    SofLens : couleurs mesurées sur les visuels Bausch + Lomb (lentille portée), trame recalculée. ──
+  //    SofLens : couleurs et relief des stries tirés des photos Bausch + Lomb de chaque teinte portée. ──
   var TEXTURES = __TEXTURES__;
   var BRANDS = [
     { id: 'aoc', name: 'Air Optix Colors', maker: 'Alcon', set: 'alcon', groups: [
