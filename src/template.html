@@ -176,15 +176,13 @@
     <label class="field" for="intensity">Opacité
       <input type="range" id="intensity" min="40" max="100" value="85"><output id="intensity-out">85</output>%
     </label>
-    <label class="field" for="pupil">Pupille
-      <input type="range" id="pupil" min="28" max="55" value="40"><output id="pupil-out">40</output>%
-    </label>
   </div>
 
   <section class="palette" id="palette" aria-label="Nuanciers des trois gammes"></section>
 
   <div class="note">
-    <p>Teintes approchées d’après les nuanciers publiés : Air Optix Colors et FreshLook ColorBlends (Alcon, 12 teintes chacune), SofLens Natural Colors (Bausch + Lomb, 10 teintes). Les fabricants ne publient pas de valeurs colorimétriques. Le rendu sur un iris réel dépend de sa couleur de départ, de l’éclairage et de la caméra : cette page donne une idée, pas une garantie. Ce n’est pas un outil officiel des fabricants.</p>
+    <p>Origine des teintes. Air Optix Colors et FreshLook ColorBlends : lentilles découpées dans le nuancier officiel d’Alcon, qui utilise les mêmes visuels pour les deux gammes. SofLens Natural Colors : Bausch + Lomb ne publie que des photos de la lentille portée ; les couleurs en sont mesurées teinte par teinte, la trame est recalculée. Visuels © Alcon et © Bausch + Lomb.</p>
+    <p>Le rendu sur un iris réel dépend de sa couleur de départ, de l’éclairage et de la caméra : cette page donne une idée, pas une garantie. Ce n’est pas un outil officiel des fabricants.</p>
     <p>Disponibilité : SofLens Natural Colors est annoncée comme arrêtée par plusieurs revendeurs, et FreshLook ColorBlends comme en fin de commercialisation. Vérifiez auprès de votre fournisseur.</p>
     <p>Suivi du visage : MediaPipe Face Landmarker, exécuté entièrement dans le navigateur. Aucune image n’est envoyée nulle part.</p>
   </div>
@@ -203,61 +201,35 @@ window.MPVision = module.exports && module.exports.FaceLandmarker ? module.expor
 (function () {
   'use strict';
 
-  // ── Nuanciers : base (anneau principal), inner (près de la pupille), limbal (anneau externe).
-  //    ring = netteté de l’anneau externe propre à chaque gamme (1 = très marqué). ──
+  // ── Nuanciers. Chaque teinte est une texture tirée des visuels des fabricants (détail dans la note en bas de page) :
+  //    Alcon : lentilles à plat du nuancier officiel, le même pour Air Optix Colors et FreshLook ColorBlends ;
+  //    SofLens : couleurs mesurées sur les visuels Bausch + Lomb (lentille portée), trame recalculée. ──
+  var TEXTURES = __TEXTURES__;
   var BRANDS = [
-    { id: 'aoc', name: 'Air Optix Colors', maker: 'Alcon', ring: 1, groups: [
+    { id: 'aoc', name: 'Air Optix Colors', maker: 'Alcon', set: 'alcon', groups: [
       { title: 'Teintes naturelles', sub: 'Pour rehausser l’iris sans le transformer', colors: [
-        { name: 'Brown',        fr: 'Brun',          base: '#7a4a24', inner: '#b27a42', limbal: '#2b180a' },
-        { name: 'Honey',        fr: 'Miel',          base: '#9e7340', inner: '#d4a65f', limbal: '#44290f' },
-        { name: 'Pure Hazel',   fr: 'Noisette',      base: '#8a7637', inner: '#cbae63', limbal: '#39300f' },
-        { name: 'Gray',         fr: 'Gris',          base: '#7d8690', inner: '#b6bcc2', limbal: '#272d35' },
-        { name: 'Green',        fr: 'Vert',          base: '#4c8747', inner: '#9cc27c', limbal: '#1a3519' },
-        { name: 'Blue',         fr: 'Bleu',          base: '#3e7cbd', inner: '#92bbdc', limbal: '#182c49' } ] },
+        { name: 'Brown', fr: 'Brun' }, { name: 'Honey', fr: 'Miel' }, { name: 'Pure Hazel', fr: 'Noisette' },
+        { name: 'Gray', fr: 'Gris' }, { name: 'Green', fr: 'Vert' }, { name: 'Blue', fr: 'Bleu' } ] },
       { title: 'Teintes intenses', sub: 'Un changement de couleur franc, même sur iris foncé', colors: [
-        { name: 'Sterling Gray',  fr: 'Gris argent',   base: '#687d8d', inner: '#aabfcb', limbal: '#1b262f' },
-        { name: 'Brilliant Blue', fr: 'Bleu brillant', base: '#2b6dd0', inner: '#6ea9ea', limbal: '#122752' },
-        { name: 'Gemstone Green', fr: 'Vert émeraude', base: '#1f7a58', inner: '#52b089', limbal: '#0b3023' } ] },
+        { name: 'Sterling Gray', fr: 'Gris argent' }, { name: 'Brilliant Blue', fr: 'Bleu brillant' }, { name: 'Gemstone Green', fr: 'Vert émeraude' } ] },
       { title: 'Gemstone Collection', sub: 'Les trois teintes ajoutées en 2018', colors: [
-        { name: 'True Sapphire', fr: 'Saphir',    base: '#1e4ea6', inner: '#3d75cb', limbal: '#0c1c42' },
-        { name: 'Amethyst',      fr: 'Améthyste', base: '#6b4fa4', inner: '#a48bcb', limbal: '#2b1e47' },
-        { name: 'Turquoise',     fr: 'Turquoise', base: '#2d939b', inner: '#7cc6ca', limbal: '#0f3d41' } ] } ] },
-    { id: 'flc', name: 'FreshLook ColorBlends', maker: 'Alcon', ring: 0.6, groups: [
-      { title: 'Les 12 teintes', sub: 'Mélange 3 en 1, anneau externe plus doux', colors: [
-        { name: 'Brown',          fr: 'Brun',          base: '#80522b', inner: '#b98548', limbal: '#3a2412' },
-        { name: 'Honey',          fr: 'Miel',          base: '#a87c45', inner: '#dcb06a', limbal: '#5a3a18' },
-        { name: 'Pure Hazel',     fr: 'Noisette',      base: '#8f7b3d', inner: '#cfb46c', limbal: '#4a3e18' },
-        { name: 'Gray',           fr: 'Gris',          base: '#858d96', inner: '#bcc2c8', limbal: '#3a4048' },
-        { name: 'Sterling Gray',  fr: 'Gris argent',   base: '#70838f', inner: '#afc2cc', limbal: '#2b3a44' },
-        { name: 'Green',          fr: 'Vert',          base: '#56904f', inner: '#a5c986', limbal: '#2a4a27' },
-        { name: 'Gemstone Green', fr: 'Vert émeraude', base: '#26845f', inner: '#5cb892', limbal: '#164232' },
-        { name: 'Turquoise',      fr: 'Turquoise',     base: '#33999f', inner: '#86cdd0', limbal: '#1a5156' },
-        { name: 'Blue',           fr: 'Bleu',          base: '#4a86c4', inner: '#9cc2e0', limbal: '#25406a' },
-        { name: 'Brilliant Blue', fr: 'Bleu brillant', base: '#3475d4', inner: '#77b0ec', limbal: '#1c3769' },
-        { name: 'True Sapphire',  fr: 'Saphir',        base: '#2757ad', inner: '#4a80d0', limbal: '#162b5a' },
-        { name: 'Amethyst',       fr: 'Améthyste',     base: '#7257aa', inner: '#aa93d0', limbal: '#3a2c5c' } ] } ] },
-    { id: 'sl', name: 'SofLens Natural Colors', maker: 'Bausch + Lomb', ring: 0.5, groups: [
+        { name: 'True Sapphire', fr: 'Saphir' }, { name: 'Amethyst', fr: 'Améthyste' }, { name: 'Turquoise', fr: 'Turquoise' } ] } ] },
+    { id: 'flc', name: 'FreshLook ColorBlends', maker: 'Alcon', set: 'alcon', groups: [
+      { title: 'Les 12 teintes', sub: 'Même impression 3 en 1 que les Air Optix Colors, d’après le nuancier Alcon', colors: [
+        { name: 'Brown', fr: 'Brun' }, { name: 'Honey', fr: 'Miel' }, { name: 'Pure Hazel', fr: 'Noisette' }, { name: 'Gray', fr: 'Gris' },
+        { name: 'Sterling Gray', fr: 'Gris argent' }, { name: 'Green', fr: 'Vert' }, { name: 'Gemstone Green', fr: 'Vert émeraude' }, { name: 'Turquoise', fr: 'Turquoise' },
+        { name: 'Blue', fr: 'Bleu' }, { name: 'Brilliant Blue', fr: 'Bleu brillant' }, { name: 'True Sapphire', fr: 'Saphir' }, { name: 'Amethyst', fr: 'Améthyste' } ] } ] },
+    { id: 'sl', name: 'SofLens Natural Colors', maker: 'Bausch + Lomb', set: 'soflens', groups: [
       { title: 'Les 10 teintes', sub: 'Gamme arrêtée par le fabricant, encore en stock chez certains revendeurs', colors: [
-        { name: 'India',      fr: 'Brun doré',       base: '#a36f3a', inner: '#d8a565', limbal: '#55361a' },
-        { name: 'Dark Hazel', fr: 'Noisette foncé',  base: '#6f5a2c', inner: '#a98f4e', limbal: '#3a2e14' },
-        { name: 'Platinum',   fr: 'Platine',         base: '#8e959c', inner: '#c4c9ce', limbal: '#454b52' },
-        { name: 'Amazon',     fr: 'Vert amazone',    base: '#58803c', inner: '#9dbb6c', limbal: '#2c4420' },
-        { name: 'Emerald',    fr: 'Émeraude',        base: '#2e8b57', inner: '#6cc08e', limbal: '#174a2e' },
-        { name: 'Jade',       fr: 'Jade',            base: '#6aa27c', inner: '#a8cfb0', limbal: '#33583f' },
-        { name: 'Aquamarine', fr: 'Aigue-marine',    base: '#45a3a6', inner: '#8fd3d0', limbal: '#1f5558' },
-        { name: 'Topaz',      fr: 'Topaze',          base: '#5a9ed2', inner: '#a4cdea', limbal: '#2a5478' },
-        { name: 'Pacific',    fr: 'Bleu Pacifique',  base: '#3a7ab8', inner: '#86b6dc', limbal: '#1c3f66' },
-        { name: 'Indigo',     fr: 'Indigo',          base: '#3f4fa6', inner: '#7484d0', limbal: '#1f2a5c' } ] } ] }
+        { name: 'India', fr: 'Brun doré' }, { name: 'Dark Hazel', fr: 'Noisette foncé' }, { name: 'Platinum', fr: 'Platine' }, { name: 'Amazon', fr: 'Vert amazone' },
+        { name: 'Emerald', fr: 'Émeraude' }, { name: 'Jade', fr: 'Jade' }, { name: 'Aquamarine', fr: 'Aigue-marine' }, { name: 'Topaz', fr: 'Topaze' },
+        { name: 'Pacific', fr: 'Bleu Pacifique' }, { name: 'Indigo', fr: 'Indigo' } ] } ] }
   ];
-  function mixHex(a, b, t) { // mélange de deux couleurs #rrggbb
-    var out = '#';
-    for (var i = 1; i < 7; i += 2) { var x = parseInt(a.substr(i, 2), 16), y = parseInt(b.substr(i, 2), 16); out += ('0' + Math.round(x + (y - x) * t).toString(16)).slice(-2); }
-    return out;
-  }
   var ALL = [];
   BRANDS.forEach(function (b) { b.colors = []; b.groups.forEach(function (g) { g.colors.forEach(function (c) {
-    c.brand = b; c.id = b.id + '-' + c.name.toLowerCase().replace(/[^a-z]+/g, '-');
-    c.limbal = mixHex(c.base, c.limbal, b.ring); // anneau externe plus ou moins marqué selon la gamme
+    var slug = c.name.toLowerCase().replace(/[^a-z]+/g, '-');
+    c.brand = b; c.id = b.id + '-' + slug; c.tex = b.set + '-' + slug;
+    c.img = new Image(); c.img.src = TEXTURES[c.tex]; // 256×256, zone imprimée de rayon 122 px autour du centre
     b.colors.push(c); ALL.push(c);
   }); }); });
 
@@ -311,7 +283,7 @@ window.MPVision = module.exports && module.exports.FaceLandmarker ? module.expor
   }
 
   // ── Nuancier : bandeau sur l’image + liste détaillée ──
-  function irisCss(c) { return 'radial-gradient(circle, #111 0 32%, ' + c.inner + ' 36%, ' + c.base + ' 55%, ' + c.limbal + ' 92%)'; }
+  function irisCss(c) { return '#2f1e14 url(' + TEXTURES[c.tex] + ') center / 106% no-repeat'; } // la vraie lentille, sur fond d’iris brun
   function buildPalette() {
     var root = $('palette'), tabs = $('brands');
     BRANDS.forEach(function (b) {
@@ -380,45 +352,9 @@ window.MPVision = module.exports && module.exports.FaceLandmarker ? module.expor
     if (tab && tabs.clientWidth) tabs.scrollLeft = tab.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2;
   }
 
-  // ── Sprite de lentille : 512×512. Zone centrale transparente à bord en étoile, anneau interne, teinte, anneau limbique. ──
-  function lensSprite(c, pupil) {
-    var key = c.id + ':' + pupil.toFixed(2);
-    if (sprites[key]) return sprites[key];
-    var S = 512, off = document.createElement('canvas'); off.width = S; off.height = S;
-    var o = off.getContext('2d'), cx = S / 2, R = S / 2;
-    var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-    var g = o.createRadialGradient(cx, cx, 0, cx, cx, R);
-    g.addColorStop(0, c.inner);
-    g.addColorStop(pupil, c.inner);
-    g.addColorStop(Math.min(0.74, pupil + 0.2), c.base);
-    g.addColorStop(0.76, c.base);
-    g.addColorStop(0.89, c.limbal);
-    g.addColorStop(0.95, c.limbal);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    o.fillStyle = g; o.beginPath(); o.arc(cx, cx, R, 0, Math.PI * 2); o.fill();
-    // Stries radiales : la trame imprimée des lentilles, sinon le disque paraît peint.
-    o.save(); o.beginPath(); o.arc(cx, cx, R * 0.94, 0, Math.PI * 2); o.clip();
-    o.globalCompositeOperation = 'overlay'; o.lineWidth = 1.5;
-    for (var i = 0; i < 260; i++) {
-      var a = rnd() * Math.PI * 2, r0 = R * (pupil + rnd() * 0.12), r1 = R * (0.7 + rnd() * 0.24);
-      o.strokeStyle = rnd() > 0.5 ? 'rgba(255,255,255,' + (0.16 + rnd() * 0.24).toFixed(2) + ')' : 'rgba(0,0,0,' + (0.16 + rnd() * 0.28).toFixed(2) + ')';
-      o.beginPath(); o.moveTo(cx + Math.cos(a) * r0, cx + Math.sin(a) * r0); o.lineTo(cx + Math.cos(a + 0.03) * r1, cx + Math.sin(a + 0.03) * r1); o.stroke();
-    }
-    o.restore();
-    // Zone optique : le centre est évidé avec un bord en étoile irrégulière, comme l’impression réelle, puis adouci.
-    o.globalCompositeOperation = 'destination-out';
-    o.beginPath();
-    var N = 96;
-    for (var k = 0; k <= N; k++) {
-      var ang = (k / N) * Math.PI * 2, rr = R * (pupil + (k % 2 ? 0.02 + rnd() * 0.11 : rnd() * 0.03));
-      if (k === N) o.closePath(); else if (k === 0) o.moveTo(cx + Math.cos(ang) * rr, cx + Math.sin(ang) * rr); else o.lineTo(cx + Math.cos(ang) * rr, cx + Math.sin(ang) * rr);
-    }
-    o.fillStyle = 'rgba(0,0,0,0.92)'; o.fill();
-    var h = o.createRadialGradient(cx, cx, R * pupil * 0.8, cx, cx, R * (pupil + 0.05));
-    h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(1, 'rgba(0,0,0,0)');
-    o.fillStyle = h; o.beginPath(); o.arc(cx, cx, R * (pupil + 0.05), 0, Math.PI * 2); o.fill();
-    sprites[key] = off; return off;
-  }
+  // ── Texture de la lentille choisie, une fois chargée (sinon rien n’est dessiné pour cette image). ──
+  var TEX_R = 122, TEX_C = 128; // rayon de la zone imprimée et centre, en pixels de texture
+  function lensSprite(c) { var im = c.img; return im && im.complete && im.naturalWidth ? im : null; }
 
   // ── Dessin des lentilles. L’image (caméra ou photo) est déjà dans le canvas : elle sert aussi de source de lumière. ──
   function px(lm, w, h) { return [lm.x * w, lm.y * h]; }
@@ -426,7 +362,7 @@ window.MPVision = module.exports && module.exports.FaceLandmarker ? module.expor
 
   function drawLenses(landmarks, w, h, live) {
     if (!state.color || state.hold) return;
-    var sprite = lensSprite(state.color, state.pupil);
+    var sprite = lensSprite(state.color); if (!sprite) return;
     for (var idx = 0; idx < EYES.length; idx++) {
       if (state.half && idx === 1) continue;
       var eye = EYES[idx];
@@ -458,15 +394,15 @@ window.MPVision = module.exports && module.exports.FaceLandmarker ? module.expor
       e.setTransform(1, 0, 0, 1, 0, 0); e.globalCompositeOperation = 'source-over'; e.globalAlpha = 1;
       e.clearRect(0, 0, eyeCv.width, eyeCv.height);
       // 1) la lentille
-      e.save(); e.translate(c[0] - bx, c[1] - by); e.rotate(ang); e.scale(rx / 256, ry / 256);
-      e.globalAlpha = state.intensity; e.drawImage(sprite, -256, -256); e.restore();
+      e.save(); e.translate(c[0] - bx, c[1] - by); e.rotate(ang); e.scale(rx / TEX_R, ry / TEX_R);
+      e.globalAlpha = state.intensity; e.drawImage(sprite, -TEX_C, -TEX_C); e.restore();
       // 2) la lumière filmée : modelé (soft-light), ombre de paupière (multiply), reflets cornéens (lighten)
       e.globalCompositeOperation = 'soft-light'; e.globalAlpha = 0.85; e.drawImage(canvas, bx, by, size, size, 0, 0, size, size);
       e.globalCompositeOperation = 'multiply'; e.globalAlpha = 0.18; e.drawImage(canvas, bx, by, size, size, 0, 0, size, size);
       e.globalCompositeOperation = 'lighten'; e.globalAlpha = 0.6; e.drawImage(canvas, bx, by, size, size, 0, 0, size, size);
       // 3) on ne garde que la zone imprimée de la lentille : le blanc de l’œil et la pupille restent ceux de l’image
       e.globalCompositeOperation = 'destination-in'; e.globalAlpha = 1;
-      e.save(); e.translate(c[0] - bx, c[1] - by); e.rotate(ang); e.scale(rx / 256, ry / 256); e.drawImage(sprite, -256, -256); e.restore();
+      e.save(); e.translate(c[0] - bx, c[1] - by); e.rotate(ang); e.scale(rx / TEX_R, ry / TEX_R); e.drawImage(sprite, -TEX_C, -TEX_C); e.restore();
       e.globalCompositeOperation = 'source-over';
       // 4) pose dans l’image, sous les paupières
       ctx.save();
@@ -702,7 +638,6 @@ window.MPVision = module.exports && module.exports.FaceLandmarker ? module.expor
     hold.addEventListener('keyup', up);
     $('btn-half').addEventListener('click', function () { state.half = !state.half; this.setAttribute('aria-pressed', String(state.half)); redrawPhoto(); });
     $('intensity').addEventListener('input', function () { state.intensity = this.value / 100; $('intensity-out').value = this.value; redrawPhoto(); });
-    $('pupil').addEventListener('input', function () { state.pupil = this.value / 100; $('pupil-out').value = this.value; redrawPhoto(); });
     $('btn-engine').addEventListener('click', async function () {
       if (state.busy) return;
       state.busy = true; state.cycleDone = true; // choix manuel : on arrête la recherche automatique
